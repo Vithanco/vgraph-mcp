@@ -32,6 +32,10 @@ case "$1" in
     login) if fails login-fails; then echo "TLS handshake timeout" >&2; exit 1; fi ;;
     publish)
         if fails publish-fails; then echo "TLS handshake timeout" >&2; exit 1; fi
+        if fails npm-lag; then
+            echo "Error: publish failed: server returned status 400: NPM package 'demo' exists, but version '1.2.3' was not found (status: 404)" >&2
+            exit 1
+        fi
         touch "$REG/listed"
         [ -f "$REG/lands-then-fails" ] && { rm "$REG/lands-then-fails"; exit 1; }
         ;;
@@ -40,7 +44,7 @@ exit 0
 EOF
 printf '#!/bin/sh\nhead -c 32 /dev/zero\n' > "$ROOT/bin/openssl"
 chmod +x "$ROOT/bin/"*
-export PATH="$ROOT/bin:$PATH" MCP_RETRY_DELAY=0 MCP_RETRIES=3
+export PATH="$ROOT/bin:$PATH" MCP_RETRY_DELAY=0 MCP_RETRIES=3 MCP_NPM_DELAY=0
 
 given_registry() { # in a fresh WORK with server.json at 1.2.3 and a signing key
     WORK=$(mktemp -d "$ROOT/work.XXXXXX") || exit 1
@@ -79,6 +83,21 @@ echo 99 > "$REG/login-fails"
 registry && fail "succeeded without listing"
 [ "$(count login)" = 3 ] || fail "wanted three attempts: $(cat "$REG/calls")"
 grep -q 'just publish-node' "$WORK/out" || fail "does not say how to finish: $(cat "$WORK/out")"
+
+# Given npm that has not shown the version to the registry yet, for longer than
+# MCP_RETRIES attempts, when publishing, then it waits for npm and lists it.
+given_registry
+echo 5 > "$REG/npm-lag"
+registry || fail "gave up while npm caught up: $(cat "$WORK/out")"
+[ -f "$REG/listed" ] || fail "not listed once npm caught up"
+
+# Given npm that never shows the version, when publishing, then it stops after
+# MCP_NPM_POLLS and says npm is the cause.
+given_registry
+echo 99 > "$REG/npm-lag"
+MCP_NPM_POLLS=4 registry && fail "succeeded without npm"
+[ "$(count publish)" = 5 ] || fail "wanted the first publish and four polls: $(cat "$REG/calls")"
+grep -q 'npm still does not show' "$WORK/out" || fail "does not name npm as the cause: $(cat "$WORK/out")"
 
 # Given the version listed, not listed, or a registry that times out, when
 # asking, then only a listed version answers yes.
