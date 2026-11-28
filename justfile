@@ -83,6 +83,7 @@ test: build lint
     ./scripts/mcp-registry.test.sh
     ./scripts/cloud-image.test.sh
     ./scripts/justfile-hygiene.test.sh
+    ./scripts/swift-version.test.sh
     ./scripts/check-generated.sh
 
 # The npm host's tests, against the release engine it vendors.

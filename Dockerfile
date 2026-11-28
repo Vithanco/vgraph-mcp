@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: Build vgraph-mcp-http
-FROM swift:6.3 AS swift-builder
+FROM swift:6.4.3-noble AS swift-builder
 
 # Static stdlib link needs libc++ archives, which aren't in the base image.
 RUN apt-get update \
@@ -26,7 +26,7 @@ RUN swift build -c release --product vgraph-mcp-http --static-swift-stdlib \
     && strip .build/release/vgraph-mcp-http \
     && cp .build/release/vgraph-mcp-http /app/vgraph-mcp-http-bin
 
-# Runtime — ubuntu:24.04 matches swift:6.3's glibc (2.38).
+# Runtime — ubuntu:24.04 is noble, the builder's base, so the glibc matches.
 # Only install the libs Swift Foundation dlopen's at runtime.
 FROM ubuntu:24.04
 
