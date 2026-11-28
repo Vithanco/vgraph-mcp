@@ -44,17 +44,38 @@ fi
 
 TRIES=${MCP_RETRIES:-4}
 DELAY=${MCP_RETRY_DELAY:-15}
-for attempt in $(seq 1 "$TRIES"); do
+# The registry checks npm for the version, and one npm took a minute ago may not
+# show to it yet (2026-11-28). Waiting for npm does not use up an attempt.
+NPM_POLLS=${MCP_NPM_POLLS:-30}
+NPM_DELAY=${MCP_NPM_DELAY:-20}
+attempt=1
+polls=0
+while [ "$attempt" -le "$TRIES" ]; do
     if listed; then
         echo "✓ $NAME $VER is listed in the MCP Registry"
         exit 0
     fi
     echo "Publishing $NAME $VER to the MCP Registry (attempt $attempt of $TRIES)..."
-    if login && mcp-publisher publish; then
+    out=""
+    if login && out=$(mcp-publisher publish 2>&1); then
+        echo "$out"
         echo "✓ $NAME $VER is listed in the MCP Registry"
         exit 0
     fi
+    echo "$out" >&2
+    if [[ $out == *"was not found"* ]]; then
+        if [ "$polls" -ge "$NPM_POLLS" ]; then
+            echo "npm still does not show $VER to the MCP Registry after $NPM_POLLS checks." >&2
+            echo "Once 'npm view' lists it, finish with 'just publish-node'." >&2
+            exit 1
+        fi
+        polls=$((polls + 1))
+        echo "· npm does not show $VER to the registry yet; waiting ${NPM_DELAY}s ($polls of $NPM_POLLS)"
+        sleep "$NPM_DELAY"
+        continue
+    fi
     [ "$attempt" -lt "$TRIES" ] && sleep $((DELAY * attempt))
+    attempt=$((attempt + 1))
 done
 if listed; then
     echo "✓ $NAME $VER is listed in the MCP Registry"
