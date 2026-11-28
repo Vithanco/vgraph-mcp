@@ -33,6 +33,9 @@ jobs:
         with:
           path: VGraph/vgraph-mcp
           persist-credentials: false
+      # Here, not with the shell tests: it reads VGraph's .swift-version, and only this job checks VGraph out.
+      - name: The image builds with VGraph's Swift
+        run: cd VGraph/vgraph-mcp && ./scripts/swift-version.test.sh
       # The container comes from VGraph's .swift-version, so a Swift bump there needs no change here.
       - name: Build and test
         run: |
