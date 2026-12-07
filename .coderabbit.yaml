@@ -32,8 +32,8 @@ reviews:
         leak paths or internals. Foundation and key paths are fine here.
     - path: "{src,test}/**/*.mjs"
       instructions: |
-        The npm host runs VGraph's wasm engine and must call only exports that VGraph's
-        VGraphWasm/Sources/Main.swift still declares (VGraph's scripts/check-plugin-api.sh).
+        The npm host runs the wasm engine from @vithanco/vgraph and must call only exports
+        that the pinned package's Package/bridge-js.d.ts declares.
     - path: "{**/*.sh,justfile}"
       instructions: |
         Shell is written for the maintainer's macOS (bash 3.2, BSD tools) and must also

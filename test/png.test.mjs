@@ -1,17 +1,13 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, test, expect, beforeAll } from 'vitest';
 import { loadVGraph } from '../src/wasm-host.mjs';
 import { svgToPixels } from '../src/png.mjs';
+import { ENGINE_DIR } from '../src/engine.mjs';
 
-// The real engine draws the diagram and the real PNG path renders it. Both come
-// from vendor/Package, so these fail until `release.sh` has vendored a build
-// that draws icons.
-const PKG_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'Package');
+// The real engine draws the diagram and the real PNG path renders it.
 
 let api;
 beforeAll(async () => {
-  api = await loadVGraph(PKG_DIR);
+  api = await loadVGraph(ENGINE_DIR);
 });
 
 const question = 'vgraph g: IBIS "T" {\n  node q1: Question "Why?";\n}';

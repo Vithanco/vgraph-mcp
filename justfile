@@ -1,16 +1,16 @@
-# vgraph-mcp task runner. This repository is cloned inside a VGraph checkout
-# (VGraph's `just plugins-setup`) and builds against it as `..`; VGraph's
-# `just mcp <recipe>` runs any recipe here. Why: VGraph's ADR 0040.
+# vgraph-mcp task runner. It builds on its own: the Swift servers pin VGraph by
+# URL and the npm host depends on @vithanco/vgraph, at one engine release
+# (test/engine.test.mjs).
 #
 #   build    → both Swift servers, {{config}} config
-#   test     → build + lint + swift test + shell tests + generated files (test-node: the npm host)
-#   release  → what VGraph's `just release` runs here (nothing pushed)
-#   publish* → outward-facing; refuses without VITHANCO_MAINTAINER=1
+#   test     → build + lint + swift test + npm tests + shell tests + generated files
+#   release  → the next version on main, pushed for CI to check
+#   publish  → once CI has passed: tag, npm, MCP Registry, Cloud Run
+#   Both refuse without VITHANCO_MAINTAINER=1.
 
 set positional-arguments
 
 config        := "debug"
-vgraph        := justfile_directory() / ".."
 # Cloud Run image / region / service (used by the cloud recipes).
 cloud_image   := env_var_or_default("VGRAPH_CLOUD_IMAGE", "europe-west1-docker.pkg.dev/vgraph-mcp/cloud-run-source-deploy/vgraph-mcp-http")
 cloud_region  := env_var_or_default("VGRAPH_CLOUD_REGION", "europe-west1")
@@ -24,72 +24,24 @@ default:
 build:
     swift build -c {{config}}
 
-# Assemble the npm host for development: build the release engine in VGraph, vendor it, refresh tools.json.
-[group('build')]
-node: build
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # Always release, regardless of `config`: the debug module is 78MB against 4.1MB.
-    just --justfile "{{vgraph}}/justfile" wasm --release --skip-smoke
-    just _copy-engine
-    ./scripts/dump-mcp-tools.sh
-
-# Vendor the engine `just release` built, refusing any other: what npm publishes.
-_vendor: _copy-engine
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # Run from VGraph's root, as the check is written; it also checks this copy.
-    HERE=$(basename "{{justfile_directory()}}")
-    ( cd "{{vgraph}}" && ./scripts/check-engine-build.sh "$HERE/vendor/Package" >/dev/null )
-
-# Copy the engine VGraph last built, and the fonts, into vendor/.
-_copy-engine:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    # Vendored rather than committed: the wasm is 4.1MB, and a copy in git is a
-    # copy that can disagree with the engine it was built from. Same reason the
-    # plugins re-copy it from website/Package on every build.
-    rm -rf vendor
-    mkdir -p vendor
-    cp -R "{{vgraph}}/website/Package" vendor/Package
-    cp -R "{{vgraph}}/fonts" vendor/fonts
-    # Belt and braces: catches the day someone vendors a debug build.
-    WASM_BYTES=$(wc -c < vendor/Package/VGraphWasm.wasm)
-    if [ "$WASM_BYTES" -gt 20000000 ]; then
-        echo "Error: vendored wasm is $WASM_BYTES bytes — that is a debug build." >&2
-        exit 1
-    fi
-    echo "✓ npm host vendored ($(du -sh vendor | cut -f1))"
-
 # Regenerate every tracked file the build generates (today tools.json). CI fails while one is stale.
 [group('build')]
 regen: build
     ./scripts/check-generated.sh --write
 
-# What VGraph's `just release` runs here, after it built the release engine: vendor it, check the generated files.
-[group('build')]
-release:
-    # Debug: nothing ships from a local server binary (Cloud Run builds its own),
-    # and dump-mcp-tools gets the same answer from either.
-    just build
-    just _vendor
-    ./scripts/check-generated.sh
-
-# build + lint + swift test + shell tests + generated files are current.
+# build + lint + swift test + npm tests + shell tests + generated files are current.
 [group('test')]
 test: build lint
     swift test --skip 'DockerIntegrationTests/test(DockerBuildSucceeds|NonRootUserExecution)'
+    [ -d node_modules ] || npm ci --no-audit --no-fund
+    npm test
+    ./scripts/publish.test.sh
     ./scripts/check-generated.test.sh
     ./scripts/mcp-registry.test.sh
     ./scripts/cloud-image.test.sh
     ./scripts/justfile-hygiene.test.sh
     ./scripts/swift-version.test.sh
     ./scripts/check-generated.sh
-
-# The npm host's tests, against the release engine it vendors.
-[group('test')]
-test-node: node
-    [ -d node_modules ] || npm install --silent; npm test
 
 # Fail on any formatting deviation (VGraph's .swift-format rules).
 [group('test')]
@@ -106,10 +58,10 @@ format:
 run:
     VGRAPH_LOG_LEVEL=debug swift run vgraph-mcp
 
-# Run the npm host against the current engine build (stdio; Ctrl-C to stop).
+# Run the npm host (stdio; Ctrl-C to stop).
 [group('run')]
-node-run: node
-    [ -d node_modules ] || npm install --silent; node src/server.mjs
+node-run:
+    [ -d node_modules ] || npm ci --no-audit --no-fund; node src/server.mjs
 
 # Build the LOCAL release stdio binary for Claude Desktop (distinct from the cloud image).
 [group('run')]
@@ -128,117 +80,27 @@ local-server:
 # Publish (outward-facing — the only irreversible recipes)
 # ═══════════════════════════════════════════════════════════════════════════
 
-# Commit the version bump, tag and push it, then npm + the MCP Registry, then Cloud Run. Each step skips once done, so a rerun finishes a half-done publish.
+# Put the next version on main and push it, so CI checks the release commit. BUMP: patch|minor|major or X.Y.Z.
 [group('publish')]
-publish: _require-maintainer _require-vgraph-main _require-main
+release bump='patch': _require-maintainer _require-main
     #!/usr/bin/env bash
     set -euo pipefail
-    VER=$(node -p "require('./package.json').version")
-    if git rev-parse -q --verify "refs/tags/$VER" >/dev/null; then
-        echo "· vgraph-mcp already tagged $VER — skipping"
-    else
-        # The engine this release ships, as VGraph's build recorded it.
-        read -r BUILT _ < "{{vgraph}}/website/Package/VGRAPH_BUILD"
-        git add package.json server.json LICENSE NOTICE
-        git diff --cached --quiet || git commit -m "chore: release $VER"
-        git tag -a "$VER" -m "Release $VER, engine VGraph ${BUILT:0:12}"
-        git push origin HEAD "refs/tags/$VER"
-    fi
-    # Both, not npm alone: npm and the registry are two publishes, and skipping
-    # on npm kept a failed registry publish from ever being retried.
-    if [ "$(npm view "$(node -p "require('./package.json').name")" version 2>/dev/null)" = "$VER" ] \
-       && ./scripts/mcp-registry.sh --has; then
-        echo "· npm and the MCP Registry already at $VER — skipping"
-    else
-        just publish-node
-    fi
+    npm version --no-git-tag-version "{{bump}}" >/dev/null
+    V=$(node -p "require('./package.json').version")
+    # The registry reads the version twice from server.json.
+    node -e '
+        const fs = require("fs"), v = process.argv[1], s = JSON.parse(fs.readFileSync("server.json", "utf8"));
+        s.version = v; s.packages[0].version = v;
+        fs.writeFileSync("server.json", JSON.stringify(s, null, 2) + "\n");' "$V"
+    git commit -q -m "chore: release $V" package.json package-lock.json server.json
+    git push -q origin main
+    echo "✓ main carries $V. Next, once CI has passed on it:  just publish"
+
+# Tag the release on main, publish npm and the MCP Registry, then Cloud Run. Each step skips once done, so a rerun finishes a half-done publish.
+[group('publish')]
+publish: _require-maintainer _require-main test
+    ./scripts/publish.sh
     just publish-cloud-run
-
-# Publish the npm host to npm, then list it in the MCP Registry.
-[group('publish')]
-publish-node otp='': _require-maintainer _require-vgraph-main _vendor
-    #!/usr/bin/env bash
-    set -euo pipefail
-    PKG=$(node -p "require('./package.json').name")
-    VER=$(node -p "require('./package.json').version")
-
-    # Preflight: everything that can fail, before anything is published. An npm
-    # version cannot be re-published once taken, so discovering a problem
-    # halfway through leaves a burnt version number behind.
-    FAIL=0
-
-    if ! npm whoami >/dev/null 2>&1; then
-        echo "Preflight: not logged in to npm — run 'npm login'." >&2
-        FAIL=1
-    fi
-
-    # Not a failure: npm and the registry are two publishes, and the first run
-    # got npm out and then died on an expired registry token. Aborting here
-    # would have made the recipe unable to finish its own half-done work.
-    NPM_DONE=0
-    if npm view "$PKG@$VER" version >/dev/null 2>&1; then
-        NPM_DONE=1
-    fi
-
-    # The registry verifies a server by matching `mcpName` in the *published*
-    # package against the name in server.json. Getting this wrong is only
-    # discoverable after npm has taken the version.
-    MCP_NAME=$(node -p "require('./package.json').mcpName || ''")
-    SRV_NAME=$(node -p "require('./server.json').name")
-    SRV_VER=$(node -p "require('./server.json').version")
-    SRV_PKG_VER=$(node -p "require('./server.json').packages[0].version")
-    if [ "$MCP_NAME" != "$SRV_NAME" ]; then
-        echo "Preflight: package.json mcpName ($MCP_NAME) != server.json name ($SRV_NAME)." >&2
-        FAIL=1
-    fi
-    if [ "$SRV_VER" != "$VER" ] || [ "$SRV_PKG_VER" != "$VER" ]; then
-        echo "Preflight: server.json versions ($SRV_VER / $SRV_PKG_VER) != package.json ($VER)." >&2
-        FAIL=1
-    fi
-
-    # `_vendor` ran above, so these should hold — they catch someone
-    # publishing from a tree where it half-failed.
-    WASM="vendor/Package/VGraphWasm.wasm"
-    if [ ! -f "$WASM" ]; then
-        echo "Preflight: $WASM missing — '_vendor' did not complete." >&2
-        FAIL=1
-    elif [ "$(wc -c < "$WASM")" -gt 20000000 ]; then
-        echo "Preflight: $WASM is a debug build." >&2
-        FAIL=1
-    fi
-    if [ ! -s tools.json ] || [ "$(node -p "require('./tools.json').length")" -eq 0 ]; then
-        echo "Preflight: tools.json is empty — scripts/dump-mcp-tools.sh did not run." >&2
-        FAIL=1
-    fi
-    # OFL 1.1 requires the licence ship with the fonts.
-    if [ ! -f vendor/fonts/OFL.txt ]; then
-        echo "Preflight: vendor/fonts/OFL.txt missing — the fonts must not ship without it." >&2
-        FAIL=1
-    fi
-
-    if [ "$FAIL" -ne 0 ]; then
-        echo "" >&2
-        echo "Nothing was published." >&2
-        exit 1
-    fi
-
-    if [ "$NPM_DONE" -eq 1 ]; then
-        echo "· $PKG@$VER already on npm — skipping, going straight to the registry"
-    else
-        echo "Publishing $PKG@$VER to npm..."
-        # npm requires 2FA or a granular token with 2FA bypass to publish,
-        # whatever the account's own tfa setting says. With a granular token no
-        # OTP is needed; with account 2FA one is, and it must be supplied at the
-        # moment of use because it expires in seconds.
-        if [ -n "{{otp}}" ]; then
-            npm publish --access public --otp="{{otp}}"
-        else
-            npm publish --access public
-        fi
-    fi
-
-    echo ""
-    ./scripts/mcp-registry.sh
 
 # Build the linux/amd64 image on Cloud Build + push it, unless one was built from these sources already.
 [group('publish')]
@@ -279,23 +141,20 @@ build-cloud-image-local: _image-context
     SIZE=$(docker image inspect "$IMAGE" --format='{{ "{{" }}.Size{{ "}}" }}')
     awk "BEGIN { printf \"  Image: $IMAGE\n  Size:  %.0f MB\n\", $SIZE/1024/1024 }"
 
-# Stage the image's build context: the tracked sources of VGraph with this
-# repository inside it, as in a checkout, because Package.swift builds against `..`.
+# Stage the image's build context: this package's tracked sources. The image
+# fetches the VGraph release Package.resolved pins.
 _image-context:
     #!/usr/bin/env bash
     set -euo pipefail
     CTX=.build/image-context
     rm -rf "$CTX"
-    mkdir -p "$CTX/VGraph/vgraph-mcp"
-    git -C "{{vgraph}}" ls-files -z Package.swift Package.resolved Sources Tests fonts \
-        | (cd "{{vgraph}}" && tar --null -cf - -T -) | tar -xf - -C "$CTX/VGraph"
-    git ls-files -z Package.swift Package.resolved Sources Tests \
-        | tar --null -cf - -T - | tar -xf - -C "$CTX/VGraph/vgraph-mcp"
-    cp Dockerfile "$CTX/"
+    mkdir -p "$CTX"
+    git ls-files -z Package.swift Package.resolved Sources Tests Dockerfile \
+        | tar --null -cf - -T - | tar -xf - -C "$CTX"
 
 # Build + push the image + roll out a new Cloud Run revision + health check.
 [group('publish')]
-publish-cloud-run: _require-maintainer _require-vgraph-main _require-gcloud build-cloud-image
+publish-cloud-run: _require-maintainer _require-main _require-gcloud build-cloud-image
     #!/usr/bin/env bash
     set -euo pipefail
     # build-cloud-image recorded the image it built or found. Built locally instead?
@@ -341,30 +200,16 @@ _require-gcloud:
         exit 1
     fi
 
-# The engine ships from the VGraph checkout around this one: VGraph's own check.
-_require-vgraph-main:
-    just --justfile "{{vgraph}}/justfile" _require-vgraph-main
-
-# `publish` tags and pushes whatever is checked out here, so it must be main
-# with nothing uncommitted beyond the version bump.
+# Releasing tags and pushes whatever is checked out here, so it must be a clean main at origin/main.
 _require-main:
     #!/usr/bin/env bash
-    set -uo pipefail
-    FAIL=0
-    BRANCH=$(git branch --show-current)
-    if [ "$BRANCH" != main ]; then
-        echo "Preflight: vgraph-mcp is on '$BRANCH', not main — publish would tag and push that branch." >&2
-        FAIL=1
+    set -euo pipefail
+    git fetch -q origin
+    if [ "$(git branch --show-current)" != main ] || [ -n "$(git status --porcelain)" ] \
+        || [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        echo "Error: release from a clean main at origin/main — 'git switch main && git pull' first." >&2
+        exit 1
     fi
-    if ! STATUS=$(git status --porcelain -- . ':!package.json' ':!server.json' ':!LICENSE' ':!NOTICE' 2>&1); then
-        echo "Preflight: could not read vgraph-mcp's git status: $STATUS" >&2
-        FAIL=1
-    elif [ -n "$STATUS" ]; then
-        echo "Preflight: vgraph-mcp has uncommitted changes besides the version bump:" >&2
-        echo "$STATUS" | sed 's/^/  /' >&2
-        FAIL=1
-    fi
-    exit "$FAIL"
 
 _require-maintainer:
     #!/usr/bin/env bash

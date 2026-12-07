@@ -8,11 +8,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libc++-dev libc++abi-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# The context is what `just _image-context` stages: VGraph's package with this
-# one inside it, as in a checkout, because Package.swift builds against `..`.
-WORKDIR /app
-COPY VGraph/ VGraph/
-WORKDIR /app/VGraph/vgraph-mcp
+# The context is what `just _image-context` stages: this package's tracked
+# sources. SwiftPM fetches the VGraph release Package.resolved pins.
+WORKDIR /app/vgraph-mcp
+COPY . .
 
 # No `--mount=type=cache` here, deliberately. It needs BuildKit, and neither
 # builder that matters has it: Cloud Build's default step is the legacy builder,
@@ -24,7 +23,8 @@ WORKDIR /app/VGraph/vgraph-mcp
 # more than that.
 RUN swift build -c release --product vgraph-mcp-http --static-swift-stdlib \
     && strip .build/release/vgraph-mcp-http \
-    && cp .build/release/vgraph-mcp-http /app/vgraph-mcp-http-bin
+    && cp .build/release/vgraph-mcp-http /app/vgraph-mcp-http-bin \
+    && cp -R .build/checkouts/VGraph/fonts /app/fonts
 
 # Runtime — ubuntu:24.04 is noble, the builder's base, so the glibc matches.
 # Only install the libs Swift Foundation dlopen's at runtime.
@@ -49,8 +49,9 @@ RUN apt-get update \
 #
 # Two families, two fixes:
 #
-#  - Node and relation labels ask for DM Sans, which is ours to ship. Same faces
-#    the other renderers bundle; see VGraph's fonts/README.md.
+#  - Node and relation labels ask for DM Sans, which is ours to ship: the faces
+#    of the engine release this image builds, from its checkout above. See
+#    VGraph's fonts/README.md.
 #  - The graph title asks for bare `Helvetica` and the watermark for bare
 #    `Arial` (Attributes.Group.fontname defaults to .helvetica, not to
 #    FontFamily.default). Neither exists here, and no amount of DM Sans helps.
@@ -61,8 +62,8 @@ RUN apt-get update \
 # library, not the binary. Fontconfig would scan /usr/share/fonts at first use
 # anyway; building the cache at image-build time keeps that cost off a Cloud Run
 # cold start.
-COPY VGraph/fonts/*.ttf /usr/share/fonts/truetype/dmsans/
-COPY VGraph/fonts/OFL.txt /usr/share/fonts/truetype/dmsans/
+COPY --from=swift-builder /app/fonts/*.ttf /usr/share/fonts/truetype/dmsans/
+COPY --from=swift-builder /app/fonts/OFL.txt /usr/share/fonts/truetype/dmsans/
 RUN fc-cache -f
 
 COPY --from=swift-builder /app/vgraph-mcp-http-bin /app/vgraph-mcp-http

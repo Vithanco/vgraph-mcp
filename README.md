@@ -41,8 +41,8 @@ a protocol on stdin.
 | `src/render.mjs` | one render call per view: the report, then a picture per view |
 | `src/wasm-host.mjs` | loads the wasm under WASI |
 | `src/png.mjs` | rasterises the SVG |
+| `src/engine.mjs` | finds the engine and its fonts in `@vithanco/vgraph` |
 | `tools.json` | tool definitions, generated from the Swift server |
-| `vendor/` | the engine, its JS glue, and the fonts |
 
 `tools.json` is not written by hand. `scripts/dump-mcp-tools.sh` starts the
 native `vgraph-mcp` binary and asks it, over MCP, what tools it offers — so the
@@ -51,20 +51,28 @@ there appears here without anyone editing JavaScript.
 
 ## Building it
 
-This repository is built inside a [VGraph](https://github.com/Vithanco/VGraph)
-checkout, against the engine there: VGraph's `just plugins-setup` clones it to
-`VGraph/vgraph-mcp`. The Swift servers (`vgraph-mcp` on stdio, `vgraph-mcp-http`
-behind `mcp.vithanco.com`) live here too.
+The Swift servers (`vgraph-mcp` on stdio, `vgraph-mcp-http` behind
+`mcp.vithanco.com`) live here too. Both hosts run one engine release, pinned
+twice: [VGraph](https://github.com/Vithanco/VGraph) in `Package.swift` and
+[`@vithanco/vgraph`](https://www.npmjs.com/package/@vithanco/vgraph) in
+`package.json`. A new engine means bumping both; the tests fail until they agree.
 
 ```bash
-just node       # build the wasm in VGraph, vendor it with the fonts, refresh tools.json
-just node-run   # run it on stdio against the current build
-just test       # the Swift servers and the scripts
-just test-node  # this host, against the release engine
+just node-run   # run this host on stdio
+just test       # the Swift servers, this host and the scripts
+just regen      # refresh tools.json after a tool changes
 ```
 
-`vendor/` is not committed. The wasm is 4.1MB, and a copy in git is a copy that
-can disagree with the engine it was built from.
+## Releasing
+
+The servers have their own version.
+
+```bash
+just release minor   # or patch, major, X.Y.Z: the version on main, pushed for CI to check
+just publish         # once CI has passed: tag, npm, the MCP Registry, Cloud Run
+```
+
+`just publish` skips each step already done, so a run that stops half-way is simply run again.
 
 ## Two things that look like bugs and are not
 

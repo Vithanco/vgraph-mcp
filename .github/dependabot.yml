@@ -1,9 +1,15 @@
-# Explicit labels stop Dependabot creating one label per ecosystem. No Swift
-# entry: Package.swift builds against the VGraph checkout around this one, which
-# Dependabot does not have; VGraph's own Dependabot covers the shared pins.
+# Explicit labels stop Dependabot creating one label per ecosystem. The engine is
+# pinned twice, VGraph in Package.swift and @vithanco/vgraph in package.json, and
+# test/engine.test.mjs fails until both name one release: Dependabot bumps one, the
+# maintainer bumps the other on the same pull request.
 version: 2
 updates:
   - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]
+  - package-ecosystem: "swift"
     directory: "/"
     schedule:
       interval: "weekly"
