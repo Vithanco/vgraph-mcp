@@ -36,3 +36,32 @@ private func importedModules(in source: String) -> [String] {
     }
     #expect(violations.isEmpty, "adapter imports in a driver: \(violations)")
 }
+
+private func manifestEntry(of target: String, in manifest: String) -> String? {
+    manifest
+        .replacingOccurrences(of: ".executableTarget(", with: ".target(")
+        .components(separatedBy: ".target(")
+        .first { $0.drop { $0.isWhitespace }.hasPrefix("name: \"\(target)\"") }
+}
+
+// SwiftPM, even with --explicit-target-dependency-import-check, accepts a module
+// that arrives through another dependency, until that dependency drops it.
+@Test func serversImportOnlyWhatTheirManifestEntryDeclares() throws {
+    let toolchain: Set<String> = ["Foundation", "Dispatch", "Darwin", "Glibc", "Musl", "Synchronization"]
+    let targets = [
+        "VGraphMCPTools": "Sources/VGraphMCPTools",
+        "vgraph-mcp": "Sources/VGraphMCP",
+        "VGraphMCPHTTPKit": "Sources/VGraphMCPHTTPKit",
+        "vgraph-mcp-http": "Sources/VGraphMCPHTTP",
+    ]
+    let manifest = try String(contentsOf: repoRoot.appendingPathComponent("Package.swift"), encoding: .utf8)
+    let violations = try targets.flatMap { target, path in
+        let entry = try #require(manifestEntry(of: target, in: manifest), "no manifest entry for \(target)")
+        return try swiftFiles(under: path).flatMap { file in
+            importedModules(in: try String(contentsOf: file, encoding: .utf8))
+                .filter { !toolchain.contains($0) && !entry.contains("\"\($0)\"") }
+                .map { "\(target): import \($0)" }
+        }
+    }
+    #expect(violations.isEmpty, "imported but not declared: \(Set(violations).sorted())")
+}
