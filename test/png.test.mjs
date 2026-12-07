@@ -18,7 +18,12 @@ const incorrectEquals = `vgraph a: Arithmetic "A" {
   edge op -> eq: times_result;
 }`;
 
-const withoutIcons = (svg) => svg.replace(/<use\b[^>]*href="#icon-[^"]*"[^>]*\/>/g, '');
+const balancing = `vgraph c: CLD "C" {
+  node stock: Stock "Stock"; node price: Stock "Price";
+  edge stock -> price: opposite;
+}`;
+
+const withoutIcons = (svg) =>svg.replace(/<use\b[^>]*href="#icon-[^"]*"[^>]*\/>/g, '');
 
 // Icons are drawn white on the badge's coloured circle; nothing else in a light
 // rendering of these diagrams is opaque white.
@@ -54,5 +59,14 @@ describe('icons in the PNG path', () => {
   test('Given the same badge with its icon left out, when rendered to PNG, then the icon area holds no icon-coloured pixels', async () => {
     const svg = withoutIcons(api.renderGraph(question));
     expect(opaqueWhite(await svgToPixels(svg))).toBe(0);
+  });
+});
+
+describe('text in the PNG path', () => {
+  test('Given an opposite CLD edge rendered to PNG, when its minus sign is left out, then the image changes', async () => {
+    const svg = api.renderGraph(balancing);
+    expect(svg).toContain('>−</text>');
+    const withoutSign = svg.replace('>−</text>', '></text>');
+    expect(differing(await svgToPixels(svg), await svgToPixels(withoutSign))).toBeGreaterThan(5);
   });
 });
