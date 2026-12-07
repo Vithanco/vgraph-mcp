@@ -41,9 +41,7 @@ const server = new Server(
 const err = (text) => ({ isError: true, content: [{ type: 'text', text }] });
 const renderDiagram = makeRenderDiagram(api, svgToPng);
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
-}));
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const tool = tools.find((t) => t.name === req.params.name);

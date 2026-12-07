@@ -56,7 +56,8 @@ extension VGraphTool {
                 ]),
                 "required": .array([.string("vgl")]),
                 "additionalProperties": .bool(false),
-            ])
+            ]),
+            annotations: .init(readOnlyHint: true, openWorldHint: false)
         )
     }
 
@@ -127,7 +128,7 @@ extension VGraphTool {
             )
         }
         for (caption, result) in renderings {
-            let converted = await png.convert(result.svg, logger: logger)
+            let converted = await png.convert(result.rendered, logger: logger)
             guard case .png(let pngData) = converted else {
                 return .init(
                     content: [.text(text: "Error: \(Self.pngFailure(converted, noun: errorNoun))", annotations: nil, _meta: nil)],
