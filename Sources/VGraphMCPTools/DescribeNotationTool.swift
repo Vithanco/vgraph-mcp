@@ -37,7 +37,8 @@ public enum DescribeNotationTool {
                 ]),
                 "required": .array([.string("notation")]),
                 "additionalProperties": .bool(false),
-            ])
+            ]),
+            annotations: .init(readOnlyHint: true, openWorldHint: false)
         )
     }
 

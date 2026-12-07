@@ -33,7 +33,8 @@ public enum DecomposeTool {
                 ]),
                 "required": .array([.string("vgl"), .string("node")]),
                 "additionalProperties": .bool(false),
-            ])
+            ]),
+            annotations: .init(readOnlyHint: true, openWorldHint: false)
         )
     }
 

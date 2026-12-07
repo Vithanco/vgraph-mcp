@@ -56,7 +56,8 @@ extension VGraphTool {
                 ]),
                 "required": .array([.string("vgl")]),
                 "additionalProperties": .bool(false),
-            ])
+            ]),
+            annotations: .init(readOnlyHint: true, openWorldHint: false)
         )
     }
 
