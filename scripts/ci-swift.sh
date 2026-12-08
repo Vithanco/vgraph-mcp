@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The Swift half of CI, inside swift:<VGraph's .swift-version>-noble, run from
-# this checkout inside VGraph's, as on the maintainer's machine.
+# The Swift half of CI, inside swift:<.swift-version>-noble.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

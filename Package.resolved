@@ -1,5 +1,5 @@
 {
-  "originHash" : "c5b3a1f9bb4252295f99d45e7a5808487c2d96bf20c29207ecb8b758890cbc27",
+  "originHash" : "64da76e579368dc02af31e05dc1038a2e55d41735a0cdc191bebb4cfe20318d9",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -78,8 +78,17 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Vithanco/swiftGraphviz.git",
       "state" : {
-        "revision" : "bc59ab63cb5f06b7d004720525ef69bf2367b8f5",
-        "version" : "0.9.0"
+        "revision" : "952ed3dae2d45bbc4f148f2cb93c4ca88335b209",
+        "version" : "0.9.1"
+      }
+    },
+    {
+      "identity" : "vgraph",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Vithanco/VGraph.git",
+      "state" : {
+        "revision" : "0309570e9aa3853b5dc3edcb7edc6072d47f3cd7",
+        "version" : "1.3.1"
       }
     }
   ],

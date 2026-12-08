@@ -4,10 +4,11 @@ The MCP servers around the VGraph engine: `vgraph-mcp` (stdio), `vgraph-mcp-http
 (Cloud Run, `mcp.vithanco.com`) and the npm host `@vithanco/vgraph-mcp`, which runs
 the engine as WebAssembly. No graph logic lives here.
 
-This repository is always checked out inside a VGraph checkout, as
-`VGraph/vgraph-mcp`, and builds against it as `..`. VGraph's `AGENTS.md` holds
-the conventions (tests first, minimal docs, typed throws, functional style) and
-they apply here; read it first. Why the split: VGraph's ADR 0040.
+It builds on its own, against one engine release pinned twice: VGraph in
+`Package.swift` and `@vithanco/vgraph` in `package.json` (`test/engine.test.mjs`
+holds them together). VGraph's `AGENTS.md` holds the conventions (tests first,
+minimal docs, typed throws, functional style) and they apply here; read it
+first. Why the split: VGraph's ADR 0040.
 
 - Swift servers: `Sources/`, tests in `Tests/`. They are drivers: they reach
   adapters through VGraph's `App` composition and never import `VGraphSVG`,

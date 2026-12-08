@@ -19,18 +19,16 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { loadVGraph } from './wasm-host.mjs';
 import { svgToPng, initPng } from './png.mjs';
 import { makeRenderDiagram } from './render.mjs';
+import { ENGINE_DIR } from './engine.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-// VGRAPH_WASM_DIR points at website/Package for a working copy that has not
-// been vendored yet; the published package always has vendor/Package.
-const PKG_DIR = process.env.VGRAPH_WASM_DIR ?? path.join(ROOT, 'vendor', 'Package');
 
 const tools = JSON.parse(await readFile(path.join(ROOT, 'tools.json'), 'utf8'));
 
 // Eager: a cold first tool call is the latency a user actually feels, and both
 // of these are tens of milliseconds.
 const started = performance.now();
-const [api] = await Promise.all([loadVGraph(PKG_DIR), initPng()]);
+const [api] = await Promise.all([loadVGraph(ENGINE_DIR), initPng()]);
 console.error(`[vgraph-mcp] ready in ${(performance.now() - started).toFixed(0)}ms`);
 
 const server = new Server(

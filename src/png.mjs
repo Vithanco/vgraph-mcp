@@ -21,12 +21,11 @@
 // DM Sans is SIL Open Font License; OFL.txt ships beside these files.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
+import { FONT_DIR } from './engine.mjs';
 
 const require = createRequire(import.meta.url);
-const FONT_DIR = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'vendor', 'fonts');
 
 let ready = null;
 let fontBuffers = [];

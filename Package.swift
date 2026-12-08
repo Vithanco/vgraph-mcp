@@ -2,9 +2,7 @@
 
 import PackageDescription
 
-// Built against the VGraph checkout this repository is cloned into, as the
-// plugins are: a release ships the engine from that one commit (VGraph ADR 0040).
-// The package is known by that folder's name, so it must be called VGraph.
+// The engine release the npm host's @vithanco/vgraph pins too; test/engine.test.mjs holds them together.
 let vgraph = "VGraph"
 
 let package = Package(
@@ -17,7 +15,7 @@ let package = Package(
         .executable(name: "vgraph-mcp-http", targets: ["vgraph-mcp-http"]),
     ],
     dependencies: [
-        .package(path: ".."),
+        .package(url: "https://github.com/Vithanco/VGraph.git", exact: "1.3.1"),
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk", from: "0.10.0"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.65.0"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.17.0"),

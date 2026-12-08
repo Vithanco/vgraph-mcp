@@ -34,8 +34,7 @@
     "NOTICE",
     "README.md",
     "src",
-    "tools.json",
-    "vendor"
+    "tools.json"
   ],
   "engines": {
     "node": ">=20"
@@ -43,12 +42,13 @@
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@modelcontextprotocol/sdk": "^1.0.0",
-    "@resvg/resvg-wasm": "^2.6.2"
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@vithanco/vgraph": "1.3.1"
   },
   "devDependencies": {
     "vitest": "^5.1.0"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run --dir test"
   }
 }
