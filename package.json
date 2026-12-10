@@ -43,7 +43,7 @@
     "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@modelcontextprotocol/sdk": "^1.0.0",
     "@resvg/resvg-wasm": "^2.6.2",
-    "@vithanco/vgraph": "1.3.1"
+    "@vithanco/vgraph": "1.4.0"
   },
   "devDependencies": {
     "vitest": "^5.1.0"

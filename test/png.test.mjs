@@ -25,8 +25,11 @@ const balancing = `vgraph c: CLD "C" {
 
 const withoutIcons = (svg) =>svg.replace(/<use\b[^>]*href="#icon-[^"]*"[^>]*\/>/g, '');
 
+// Boxes are white like the icons, which would hide whether an icon was drawn.
+const withTintedBoxes = (svg) => svg.replace(/(<rect\b[^>]*fill=")#ffffff"/g, '$1#eeeeee"');
+
 // Icons are drawn white on the badge's coloured circle; nothing else in a light
-// rendering of these diagrams is opaque white.
+// rendering of these diagrams is opaque white once the boxes are tinted.
 const opaqueWhite = ({ pixels }) => {
   let count = 0;
   for (let i = 0; i < pixels.length; i += 4) {
@@ -45,7 +48,7 @@ const differing = (a, b) => {
 
 describe('icons in the PNG path', () => {
   test('Given a node type badge rendered to PNG, when its icon area is read, then it holds icon-coloured pixels', async () => {
-    const svg = api.renderGraph(question);
+    const svg = withTintedBoxes(api.renderGraph(question));
     expect(opaqueWhite(await svgToPixels(svg))).toBeGreaterThan(5);
     expect(differing(await svgToPixels(svg), await svgToPixels(withoutIcons(svg)))).toBeGreaterThan(20);
   });
@@ -57,7 +60,7 @@ describe('icons in the PNG path', () => {
   });
 
   test('Given the same badge with its icon left out, when rendered to PNG, then the icon area holds no icon-coloured pixels', async () => {
-    const svg = withoutIcons(api.renderGraph(question));
+    const svg = withoutIcons(withTintedBoxes(api.renderGraph(question)));
     expect(opaqueWhite(await svgToPixels(svg))).toBe(0);
   });
 });
