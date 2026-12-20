@@ -1,5 +1,5 @@
 {
-  "originHash" : "61c9cca61ad567895d150f02582ba3151d9f9f95dac73098d39973ad7f0a71f2",
+  "originHash" : "98bf32d85442f0ef61300bb1b70dd7f31de0c0a2be6d2d05448a51b8c716f8b2",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Vithanco/VGraph.git",
       "state" : {
-        "revision" : "2414fe8bc77f3163bd265147e88eff2dfef43503",
-        "version" : "1.4.0"
+        "revision" : "83a9f12da8e85a77b90640b0b3612c2f211b509a",
+        "version" : "1.4.1"
       }
     }
   ],
