@@ -30,18 +30,18 @@ struct VGraphMCPServer {
         )
         debug("server created")
 
-        await server.withMethodHandler(ListTools.self) { _ in
+        await server.setHandler(for: ListTools.self) { _, _ in
             debug("ListTools handler called")
             return .init(tools: VGraphTools.all.map(\.definition))
         }
         debug("ListTools handler registered")
 
-        await server.withMethodHandler(CallTool.self) { params in
+        await server.setHandler(for: CallTool.self) { params, _ in
             debug("CallTool handler called for: \(params.name)")
             guard let tool = VGraphTools.all.first(where: { $0.definition.name == params.name })
             else {
                 return .init(
-                    content: [.text(text: "Unknown tool: \(params.name)", annotations: nil, _meta: nil)],
+                    content: [.text("Unknown tool: \(params.name)")],
                     isError: true
                 )
             }
@@ -55,7 +55,7 @@ struct VGraphMCPServer {
         debug("server started, waiting for completion...")
 
         // Keep the process alive until the transport disconnects
-        await server.waitUntilCompleted()
+        try await server.waitUntilFinished()
         debug("server completed, exiting")
     }
 }

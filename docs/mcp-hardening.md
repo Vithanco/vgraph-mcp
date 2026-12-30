@@ -45,16 +45,11 @@ with a Linux measurement in the real image.
 
 ## Found while measuring
 
-- **Identical JSON-RPC ids hang.** The SDK's stateless transport keys a waiting
-  response by the request `id`. Two overlapping requests with the same id (two
-  clients that both start counting at 1) overwrite each other, and the first is
-  never answered. The request deadline now ends it with a 504 after 120 s, but
-  the cost is a held connection. Known upstream as
-  modelcontextprotocol/swift-sdk#254 and swift-sdk#265, fixed by swift-sdk#298. We wait
-  for that release rather than rewrite ids ourselves: a rewrite has to change
-  only the top-level `id`, since re-encoding the body alters numbers in tool
-  arguments and results. `RequestIDTests` marks the hang as a known issue and
-  starts failing once a fixed SDK is pinned.
+- **Identical JSON-RPC ids hung.** Until swift-sdk 1.0.0, two overlapping requests
+  with the same id (two clients that both start counting at 1) overwrote each other,
+  and the first was never answered (modelcontextprotocol/swift-sdk#254 and
+  swift-sdk#265). The SDK now gives each request its own internal id;
+  `RequestIDTests` holds it to that.
 - **A diagram at the node and edge limits cannot become a PNG.** 500 nodes and
   1000 edges in a chain make an SVG whose bitmap is wider than the
   32767 pixels `rsvg-convert` allows, so the tool reported a PNG failure. The pixel

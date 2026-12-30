@@ -63,13 +63,13 @@ public enum DecomposeTool {
             }
             let session = try app.makeSession(vgl: vgl)
             try session.decompose(node)
-            return .init(content: [.text(text: try session.exportVGL(), annotations: nil, _meta: nil)], isError: false)
+            return .init(content: [.text(try session.exportVGL())], isError: false)
         } catch {
             return failure("Error decomposing '\(node)': \(error)")
         }
     }
 
     private static func failure(_ text: String) -> CallTool.Result {
-        .init(content: [.text(text: text, annotations: nil, _meta: nil)], isError: true)
+        .init(content: [.text(text)], isError: true)
     }
 }

@@ -45,7 +45,7 @@ public enum DescribeNotationTool {
     public static func handle(_ params: CallTool.Parameters) async -> CallTool.Result {
         guard let notation = params.arguments?["notation"]?.stringValue else {
             return .init(
-                content: [.text(text: "Error: 'notation' parameter is required.", annotations: nil, _meta: nil)],
+                content: [.text("Error: 'notation' parameter is required.")],
                 isError: true
             )
         }
@@ -54,10 +54,7 @@ public enum DescribeNotationTool {
         guard validNotations.contains(notation) else {
             return .init(
                 content: [
-                    .text(
-                        text: "Error: unknown notation '\(notation)'. Valid notations: \(validNotations.joined(separator: ", "))",
-                        annotations: nil, _meta: nil
-                    )
+                    .text("Error: unknown notation '\(notation)'. Valid notations: \(validNotations.joined(separator: ", "))")
                 ],
                 isError: true
             )
@@ -66,16 +63,13 @@ public enum DescribeNotationTool {
         guard let markdown = VGraphMCPApp().describeNotation(notation) else {
             return .init(
                 content: [
-                    .text(
-                        text: "Error: notation '\(notation)' has no self-description content yet.",
-                        annotations: nil, _meta: nil
-                    )
+                    .text("Error: notation '\(notation)' has no self-description content yet.")
                 ],
                 isError: true
             )
         }
         return .init(
-            content: [.text(text: markdown, annotations: nil, _meta: nil)],
+            content: [.text(markdown)],
             isError: false
         )
     }

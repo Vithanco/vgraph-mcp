@@ -161,7 +161,7 @@ struct TimeoutTests {
     @Test("Given an over-limit request, when /health is asked next, then it answers ok")
     func healthAfterRefusal() async throws {
         let transport = StatelessHTTPServerTransport(
-            validationPipeline: StandardValidationPipeline(validators: []),
+            validators: [],
             logger: Logger(label: "test"))
         let app = MCPHTTPApp(transport: transport, host: "127.0.0.1", port: 0, logger: Logger(label: "test"))
 
