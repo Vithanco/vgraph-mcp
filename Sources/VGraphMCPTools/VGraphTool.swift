@@ -81,13 +81,13 @@ extension VGraphTool {
     ) async -> CallTool.Result {
         guard let vgl = params.arguments?["vgl"]?.stringValue else {
             return .init(
-                content: [.text(text: "Error: 'vgl' parameter is required.", annotations: nil, _meta: nil)],
+                content: [.text("Error: 'vgl' parameter is required.")],
                 isError: true
             )
         }
 
         if let refusal = limits.refusal(vglBytes: vgl.utf8.count) {
-            return .init(content: [.text(text: "Error: \(refusal)", annotations: nil, _meta: nil)], isError: true)
+            return .init(content: [.text("Error: \(refusal)")], isError: true)
         }
 
         let renderStart = Date()
@@ -97,7 +97,7 @@ extension VGraphTool {
         do {
             graph = try app.parseGraph(vgl)
             if let refusal = limits.refusal(nodes: graph.nodes.count, edges: graph.edges.count, views: graph.views.count) {
-                return .init(content: [.text(text: "Error: \(refusal)", annotations: nil, _meta: nil)], isError: true)
+                return .init(content: [.text("Error: \(refusal)")], isError: true)
             }
             // The default view first, then each declared view; captions only when views exist.
             let shown: [(caption: String?, view: String?)] =
@@ -107,7 +107,7 @@ extension VGraphTool {
             renderings = try shown.map { (caption: $0.caption, result: try app.renderGraph(graph: graph, sourceVGL: vgl, view: $0.view)) }
         } catch {
             return .init(
-                content: [.text(text: "Error rendering \(errorNoun): \(error)", annotations: nil, _meta: nil)],
+                content: [.text("Error rendering \(errorNoun): \(error)")],
                 isError: true
             )
         }
@@ -117,26 +117,24 @@ extension VGraphTool {
         var content: [Tool.Content] = []
         // Findings are the model's, so every view carries the same report.
         if let qualityText = renderings[0].result.qualityReport.formatted() {
-            content.append(.text(text: qualityText, annotations: nil, _meta: nil))
+            content.append(.text(qualityText))
         }
         if renderElapsed > 5.0 {
             let secs = Int(renderElapsed.rounded())
             content.append(
-                .text(
-                    text: "⚠️ Render took \(secs)s of \(graphvizTimeoutSeconds)s limit — reduce diagram complexity to avoid timeouts.",
-                    annotations: nil, _meta: nil)
+                .text("⚠️ Render took \(secs)s of \(graphvizTimeoutSeconds)s limit — reduce diagram complexity to avoid timeouts.")
             )
         }
         for (caption, result) in renderings {
             let converted = await png.convert(result.rendered, logger: logger)
             guard case .png(let pngData) = converted else {
                 return .init(
-                    content: [.text(text: "Error: \(Self.pngFailure(converted, noun: errorNoun))", annotations: nil, _meta: nil)],
+                    content: [.text("Error: \(Self.pngFailure(converted, noun: errorNoun))")],
                     isError: true
                 )
             }
-            if let caption { content.append(.text(text: caption, annotations: nil, _meta: nil)) }
-            content.append(.image(data: pngData.base64EncodedString(), mimeType: "image/png", annotations: nil, _meta: nil))
+            if let caption { content.append(.text(caption)) }
+            content.append(.image(pngData, mimeType: "image/png"))
         }
         return .init(content: content, isError: false)
     }

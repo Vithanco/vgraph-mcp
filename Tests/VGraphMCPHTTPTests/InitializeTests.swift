@@ -39,6 +39,6 @@ struct InitializeTests {
     func unknownVersion() async throws {
         let app = try await MCPHTTPApp.hosted(host: "127.0.0.1", port: 0, logger: Logger(label: "test"))
         let reply = try await initialize(app, protocolVersion: "1999-01-01")
-        #expect(reply.result?.protocolVersion == Version.latest)
+        #expect(reply.result?.protocolVersion == Version.latestHandshake)
     }
 }

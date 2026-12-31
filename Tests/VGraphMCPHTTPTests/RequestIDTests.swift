@@ -5,8 +5,6 @@ import Testing
 
 @testable import VGraphMCPHTTPKit
 
-// Drop `withKnownIssue` once an SDK release containing swift-sdk#298 is pinned.
-
 private actor Arrivals {
     private(set) var count = 0
     func arrive() { count += 1 }
@@ -32,17 +30,17 @@ private struct Reply: Decodable, Sendable {
 private func endpoint(inFlight: Int) async throws -> MCPHTTPApp {
     let arrivals = Arrivals()
     let server = Server(name: "test", version: "1", capabilities: .init(tools: .init(listChanged: false)))
-    await server.withMethodHandler(CallTool.self) { params in
+    await server.setHandler(for: CallTool.self) { params, _ in
         await arrivals.arrive()
         let deadline = Date().addingTimeInterval(2)
         while await arrivals.count < inFlight, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
         let marker = params.arguments?["marker"]?.stringValue ?? ""
-        return .init(content: [.text(text: marker, annotations: nil, _meta: nil)])
+        return .init(content: [.text(marker)])
     }
     let transport = StatelessHTTPServerTransport(
-        validationPipeline: StandardValidationPipeline(validators: []),
+        validators: [],
         logger: Logger(label: "test"))
     try await server.start(transport: transport)
     return MCPHTTPApp(transport: transport, host: "127.0.0.1", port: 0, logger: Logger(label: "test"))
@@ -93,9 +91,7 @@ struct OverlappingCallsTests {
     func sameIDAllAnswered() async throws {
         let app = try await endpoint(inFlight: 4)
         let replies = await send(callsWithID1, to: app)
-        withKnownIssue("swift-sdk#254: a second waiter with the same id replaces the first") {
-            #expect(replies.count == 4)
-        }
+        #expect(replies.count == 4)
     }
 
     @Test(
@@ -104,9 +100,7 @@ struct OverlappingCallsTests {
     func sameIDOwnMarker() async throws {
         let app = try await endpoint(inFlight: 4)
         let replies = await send(callsWithID1, to: app)
-        withKnownIssue("swift-sdk#265: a response can reach the other call with the same id") {
-            #expect(replies.compactMap { $0.marker }.sorted() == markers)
-        }
+        #expect(replies.compactMap { $0.marker }.sorted() == markers)
     }
 
     @Test("Given four overlapping calls that all use id 1, when the server answers, then every response carries id 1")
@@ -121,9 +115,7 @@ struct OverlappingCallsTests {
     func numberAndStringID() async throws {
         let app = try await endpoint(inFlight: 2)
         let replies = await send([call(id: "1", marker: "m1"), call(id: #""1""#, marker: "m2")], to: app)
-        withKnownIssue("swift-sdk#254: ids are compared as strings, so 1 and \"1\" collide") {
-            #expect(replies.count == 2)
-        }
+        #expect(replies.count == 2)
     }
 }
 
