@@ -1,5 +1,5 @@
 {
-  "originHash" : "81e24e13f9cb028cae6680c65a4c7224e4c0eeb01d881c2fda191386fd90f4e9",
+  "originHash" : "602d2def74a87057f8e9b65bf48c744422e6b4c055e835815d7ba8995201f78d",
   "pins" : [
     {
       "identity" : "swift-argument-parser",
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Vithanco/VGraph.git",
       "state" : {
-        "revision" : "2414fe8bc77f3163bd265147e88eff2dfef43503",
-        "version" : "1.4.0"
+        "revision" : "3af5a0e27c39ab23c72d58a3f67ece1223531980",
+        "version" : "1.4.3"
       }
     },
     {
